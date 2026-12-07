@@ -20,6 +20,7 @@ public final class Troncon {
 
     public Site getDepart() { return depart; }
     public Site getArrivee() { return arrivee; }
+    public PolitiqueTarifaire getPolitique() { return politique; }
     public double getDistanceKm() { return distanceKm; }
 
     public void changerPolitique(PolitiqueTarifaire politique) {

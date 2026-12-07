@@ -1,13 +1,14 @@
-# Gestion des expéditions — Design Patterns
+# Gestion des expéditions — Design Patterns et AOP
 
 Projet Java de Charaf Barou, GLSID, ENSET Mohammedia.
+Le système modélise des expéditions de colis, leurs itinéraires et leur tarification.
+Il illustre l'application des design patterns et prévoit l'intégration de la
+programmation orientée aspect (AOP) pour la journalisation et la sécurité.
 
-## Prérequis
+## Prérequis et vérification
 
 - JDK 17
 - Maven 3.9 ou supérieur
-
-## Vérification
 
 Depuis la racine du projet :
 
@@ -15,65 +16,79 @@ Depuis la racine du projet :
 mvn test
 ```
 
-Le modèle métier et les tarifs standard/express sont implémentés et testés avec JUnit Jupiter.
-AspectJ sera intégré à l'étape des aspects.
+Les tests utilisent JUnit Jupiter. La dernière vérification avec
+`mvn -o -B test` a exécuté 18 tests sans échec, erreur ou test ignoré.
+Le mode hors ligne nécessite que les dépendances soient déjà disponibles.
 
 ## Organisation
 
-- `src/main/java/ma/enset/expedition/` : futur modèle Java.
-- `src/test/java/ma/enset/expedition/` : futurs tests.
-- `diagrammes/` : sources UML locales, exclues des commits.
-- `rapport/images/` : images du rapport local.
-- `rapport/main.tex` : à créer manuellement avec le squelette fourni.
+- `src/main/java/ma/enset/expedition/` : modèle métier et patterns implémentés.
+- `src/test/java/ma/enset/expedition/` : tests JUnit du modèle et des patterns.
+- `pom.xml` : configuration Maven, Java 17 et dépendances de test.
 
-Les fichiers générés et le rapport sont exclus via le fichier `.gitignore` local,
-lui-même exclu des commits. Aucun ajout à l'index ni commit n'est automatisé.
+## Patterns implémentés
 
-## Conception proposée (étape 2)
+| Pattern | Classes principales | Rôle |
+| --- | --- | --- |
+| Strategy | `PolitiqueTarifaire`, `TarifStandard`, `TarifExpress`, `Troncon` | Remplacer le calcul tarifaire d'un tronçon. |
+| Adapter | `AdaptateurAncienTarif`, `AncienCalculateur` | Convertir kg en grammes arrondis et centimes en DH. |
+| Decorator | `OptionTarifaire`, `SuiviRenforce`, `ManutentionSpeciale` | Cumuler des suppléments sur une politique existante. |
 
-Le diagramme local `diagrammes/classes.puml` décrit la conception ; seuls les objets métier et Strategy sont implémentés à l'étape 3.
+### Modèle métier et Strategy
 
-- Strategy : politiques standard et express interchangeables par tronçon.
-- Adapter : ancien calculateur, poids arrondi au gramme et centimes convertis en DH.
-- Decorator : options de suivi renforcé (+3 DH) et manutention spéciale (+7 DH).
-- State : préparation, transit et livraison ; seul le premier état permet de modifier l'itinéraire.
-- Observer : abonnement et désabonnement aux changements d'état réussis.
-- Aspects : journalisation de toutes les méthodes du modèle et contrôle du rôle AGENT.
+`Colis` et `Site` sont des records immuables. `Troncon` conserve ses sites et
+sa distance, mais permet de remplacer sa politique tarifaire. `Expedition`
+copie la liste reçue et refuse un parcours discontinu sans altérer le précédent.
+Les sites sont comparés par code. Un parcours vide est accepté pendant la
+préparation, mais son estimation est refusée.
 
-Hypothèses de conception : un itinéraire peut être vide pendant la préparation,
-mais estimation et envoi exigent au moins un tronçon et la continuité des sites,
-comparés par code. Les sites, distances et données du colis seront immuables ;
-la liste des tronçons sera copiée pour empêcher les modifications externes.
-Le remplacement de politique tarifaire reste distinct de la modification du parcours.
+Les poids et distances doivent être finis et strictement positifs.
+Les données obligatoires absentes, les références et noms vides sont refusés.
+Les stratégies reçoivent les valeurs validées du modèle.
 
-Le changement d'état est une opération interne, jamais un setter public.
-Les refus ne modifient pas l'état et ne notifient pas les abonnés.
-La journalisation enveloppera le contrôle d'accès afin de consigner aussi ses refus.
-Dans le diagramme, sa dépendance vers Expedition représente le modèle complet,
-y compris les objets métier, les tarifs, les états et les observateurs.
-La politique de gestion des exceptions des abonnés reste à préciser à l'étape 5.
-
-Avec PlantUML installé, génération de l'image depuis la racine :
-
-```bash
-plantuml -tpng diagrammes/classes.puml
-cp diagrammes/classes.png rapport/images/diagramme-classes.png
-```
-
-Le diagramme et son image restent locaux et sont exclus des commits.
-
-## Modèle et Strategy (étape 3)
-
-Colis et Site sont des records immuables. Troncon conserve ses sites et sa distance,
-mais permet de remplacer sa politique tarifaire. Expedition copie la liste reçue
-et refuse un parcours discontinu sans altérer le parcours précédent.
-Les valeurs non finies, les poids/distances non positifs et les données obligatoires
-absentes sont refusés. Les références et noms vides sont refusés par choix de validation.
-Les stratégies sont appelées avec les valeurs validées du modèle.
-
-Pour un colis de 2 kg, Casablanca–Rabat (90 km, standard) coûte 15,20 DH ;
+Pour un colis de 2 kg, Casablanca–Rabat (90 km, standard) coûte 15,20 DH et
 Rabat–Kénitra (45 km, express) coûte 19,40 DH : total 34,60 DH.
 Passer le premier tronçon en express donne un total de 44,20 DH.
 Les tests utilisent une tolérance de 1e-9 pour les calculs en double.
 
-Le cycle de vie, les options, l'ancien calculateur et les aspects restent à implémenter.
+### Adapter
+
+`AdaptateurAncienTarif` convertit les kg en grammes avec `Math.round`, vérifie
+la capacité du paramètre `int`, puis divise les centimes par `100.0`.
+Un poids positif inférieur à 0,5 g est transmis comme 0 g conformément à l'arrondi.
+Les exceptions du calculateur sont propagées.
+
+L'implémentation historique n'est pas fournie. `AncienCalculateur` est un contrat
+abstrait de remplacement ; le retour `long` est une hypothèse représentant des
+centimes entiers. Seuls les tests fournissent une simulation retournant
+1234 centimes. Elle ne représente pas un tarif réel.
+
+### Decorator
+
+`OptionTarifaire` enveloppe une politique. `SuiviRenforce` ajoute 3 DH et
+`ManutentionSpeciale` ajoute 7 DH par tronçon. Les décorateurs fonctionnent avec
+les tarifs standard, express et adapté. Deux options identiques ajoutent deux
+suppléments : aucune règle de déduplication n'est imposée.
+
+Ajout dynamique en conservant la politique et ses options existantes :
+
+```java
+troncon.changerPolitique(new SuiviRenforce(troncon.getPolitique()));
+troncon.changerPolitique(new ManutentionSpeciale(troncon.getPolitique()));
+```
+
+Les 34,60 DH de l'exemple deviennent 44,60 DH si les deux options sont ajoutées
+au premier tronçon seulement. Le second tronçon reste inchangé.
+
+## Fonctionnalités prévues, non encore implémentées
+
+- **State** : préparation, transit et livraison ; modification de l'itinéraire
+  uniquement en préparation, avec refus des transitions non autorisées.
+- **Observer** : abonnement et désabonnement aux changements d'état réussis.
+- **AOP avec AspectJ** : journalisation des méthodes du modèle et contrôle du
+  rôle AGENT pour l'envoi et la confirmation de livraison. Les refus d'accès
+  devront être journalisés et ne produire aucun changement d'état.
+
+Il n'existe pas encore de point d'entrée `main` : les comportements actuels
+sont exécutés par les tests. Une démonstration console sera ajoutée lors de
+l'étape du cycle de vie pour rendre visibles les transitions et notifications.
