@@ -17,7 +17,7 @@ mvn test
 ```
 
 Les tests utilisent JUnit Jupiter. La dernière vérification avec
-`mvn -o -B test` a exécuté 18 tests sans échec, erreur ou test ignoré.
+`mvn -o -B test` a exécuté 26 tests sans échec, erreur ou test ignoré.
 Le mode hors ligne nécessite que les dépendances soient déjà disponibles.
 
 ## Organisation
@@ -32,6 +32,8 @@ Le mode hors ligne nécessite que les dépendances soient déjà disponibles.
 | --- | --- | --- |
 | Strategy | `PolitiqueTarifaire`, `TarifStandard`, `TarifExpress`, `Troncon` | Remplacer le calcul tarifaire d'un tronçon. |
 | Adapter | `AdaptateurAncienTarif`, `AncienCalculateur` | Convertir kg en grammes arrondis et centimes en DH. |
+| State | `EtatExpedition`, `Preparation`, `EnTransit`, `Livree`, `Expedition` | Encadrer les transitions et la modification du parcours. |
+| Observer | `Abonne`, `TableauDeBord`, `InformationClient`, `Expedition` | Notifier les composants abonnés après une transition. |
 | Decorator | `OptionTarifaire`, `SuiviRenforce`, `ManutentionSpeciale` | Cumuler des suppléments sur une politique existante. |
 
 ### Modèle métier et Strategy
@@ -80,15 +82,40 @@ troncon.changerPolitique(new ManutentionSpeciale(troncon.getPolitique()));
 Les 34,60 DH de l'exemple deviennent 44,60 DH si les deux options sont ajoutées
 au premier tronçon seulement. Le second tronçon reste inchangé.
 
-## Fonctionnalités prévues, non encore implémentées
+## State et Observer
 
-- **State** : préparation, transit et livraison ; modification de l'itinéraire
-  uniquement en préparation, avec refus des transitions non autorisées.
-- **Observer** : abonnement et désabonnement aux changements d'état réussis.
-- **AOP avec AspectJ** : journalisation des méthodes du modèle et contrôle du
-  rôle AGENT pour l'envoi et la confirmation de livraison. Les refus d'accès
-  devront être journalisés et ne produire aucun changement d'état.
+L'expédition commence en Préparation. `expedier()` délègue à l'état courant :
+Preparation exige un itinéraire valide, puis passe en En transit.
+`confirmerLivraison()` n'est autorisé qu'en transit et passe à Livrée.
+Les autres opérations sont refusées sans changement d'état ni notification.
+Seul Preparation autorise la modification de l'itinéraire.
 
-Il n'existe pas encore de point d'entrée `main` : les comportements actuels
-sont exécutés par les tests. Une démonstration console sera ajoutée lors de
-l'étape du cycle de vie pour rendre visibles les transitions et notifications.
+Expedition notifie les abonnés après chaque transition réussie. L'inscription
+répétée du même abonné ne crée pas de doublon. Les modifications d'abonnement
+pendant une notification s'appliquent aux notifications suivantes.
+Par choix de conception, une exception RuntimeException d'un abonné est signalée
+et isolée : les autres abonnés sont informés et la transition reste acquise.
+Une transition depuis un callback de notification est refusée pour éviter
+les changements d'état imbriqués. Le modèle est conçu pour un usage séquentiel.
+Les observateurs concrets affichent en console ; aucun message externe n'est envoyé.
+
+## Démonstration console
+
+```bash
+mvn compile
+java -cp target/classes ma.enset.expedition.Main
+```
+
+Le programme montre l'état initial, les refus d'envoi sans itinéraire et de
+livraison prématurée, puis une estimation de 34,60 DH. L'envoi notifie les deux
+observateurs. La modification en transit et le second envoi sont refusés.
+Après désabonnement de l'information client, la livraison ne notifie que le
+tableau de bord. Une seconde livraison est refusée et l'état final reste Livrée.
+
+## AOP prévue, non encore implémentée
+
+AspectJ assurera la journalisation des méthodes du modèle et le contrôle du
+rôle AGENT pour l'envoi et la confirmation de livraison. Les refus d'accès
+devront être journalisés sans changement d'état. Le message de diagnostic
+d'un abonné défaillant est actuellement émis directement avec System.Logger ;
+il ne constitue pas l'aspect de journalisation demandé.
