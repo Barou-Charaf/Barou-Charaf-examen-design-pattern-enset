@@ -6,6 +6,7 @@
     <weaver>
         <include within="ma.enset.expedition..*"/>
         <exclude within="ma.enset.expedition.Main*"/>
+        <exclude within="ma.enset.expedition.gui..*"/>
         <exclude within="ma.enset.expedition..*Test*"/>
     </weaver>
 </aspectj>

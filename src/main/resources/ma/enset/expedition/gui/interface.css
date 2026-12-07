@@ -1,0 +1,15 @@
+.root { -fx-font-family: "DejaVu Sans"; -fx-font-size: 12px; -fx-base: #ffffff; }
+.racine { -fx-background-color: #eef2f7; }
+.titre { -fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #17283e; }
+.secondaire { -fx-text-fill: #63738a; }
+.carte { -fx-background-color: white; -fx-background-radius: 12; -fx-padding: 12; -fx-border-color: #dce3ed; -fx-border-radius: 12; }
+.label { -fx-text-fill: #24374e; }
+.indicateur { -fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #175d9c; }
+.button { -fx-padding: 8 12; -fx-background-radius: 6; -fx-background-color: #e6edf7; -fx-text-fill: #20476f; -fx-cursor: hand; }
+.button:hover { -fx-background-color: #d5e3f4; }
+.principal { -fx-background-color: #225f9f; -fx-text-fill: white; }
+.principal:hover { -fx-background-color: #174b81; }
+.text-field, .combo-box { -fx-background-radius: 5; -fx-border-radius: 5; -fx-border-color: #c7d3e2; -fx-padding: 5; }
+.text-area { -fx-font-family: "DejaVu Sans Mono"; -fx-font-size: 11px; }
+.table-view { -fx-border-color: #e1e7ef; -fx-background-color: white; -fx-pref-height: 130; -fx-min-height: 90; }
+.table-view .column-header { -fx-background-color: #eef3f9; -fx-padding: 7 2; }

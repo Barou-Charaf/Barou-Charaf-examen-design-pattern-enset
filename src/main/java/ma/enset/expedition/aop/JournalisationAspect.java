@@ -12,15 +12,16 @@ public class JournalisationAspect {
     @Around("execution(* ma.enset.expedition..*(..))"
             + " && !within(ma.enset.expedition.aop..*)"
             + " && !within(ma.enset.expedition.Main*)"
+            + " && !within(ma.enset.expedition.gui..*)"
             + " && !within(ma.enset.expedition..*Test*)")
     public Object journaliserAppel(ProceedingJoinPoint appel) throws Throwable {
         String methode = appel.getSignature().toShortString();
         try {
             Object resultat = appel.proceed();
-            System.out.println("[AOP] " + methode + " : SUCCÈS");
+            JournalAop.ecrire("[AOP] " + methode + " : SUCCÈS");
             return resultat;
         } catch (Throwable exception) {
-            System.out.println("[AOP] " + methode + " : EXCEPTION "
+            JournalAop.ecrire("[AOP] " + methode + " : EXCEPTION "
                     + exception.getClass().getSimpleName());
             throw exception;
         }

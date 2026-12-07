@@ -27,6 +27,8 @@ Le mode hors ligne nécessite que les dépendances soient déjà disponibles.
 - `pom.xml` : configuration Maven, Java 17, AspectJ et JUnit.
 - `src/main/resources/META-INF/aop.xml` : déclaration des aspects et du périmètre de tissage.
 - `run-demo.sh` : lancement de la démonstration avec l’agent AspectJ.
+- `src/main/java/ma/enset/expedition/gui/` : interface JavaFX.
+- `run-javafx.sh` : lancement graphique avec AspectJ.
 
 ## Patterns implémentés
 
@@ -119,7 +121,8 @@ tableau de bord. Une seconde livraison est refusée et l'état final reste Livr�
 `JournalisationAspect` intercepte l'exécution des méthodes du modèle, y compris
 les méthodes privées et les appels internes. Il affiche le nom de la méthode
 et SUCCÈS ou EXCEPTION, puis conserve le résultat ou propage l'exception.
-Le point d'entrée de démonstration, les tests et l'infrastructure AOP sont exclus.
+Les points d'entrée de démonstration, l'interface graphique, les tests et
+l'infrastructure AOP sont exclus du pointcut du modèle.
 Les constructeurs ne sont pas des méthodes et ne font pas partie du pointcut.
 
 `SecuriteAspect` vérifie le rôle AGENT avant `Expedition.expedier()` et
@@ -216,3 +219,70 @@ En cas d'implémentation, vérifier les coûts inchangés, les refus VISITEUR sa
 mutation ni notification, les transitions AGENT et le refus d'exécuter deux fois
 une commande devenue incompatible avec l'état courant. Ces vérifications sont
 proposées ; aucun test de Facade ou Command n'a été exécuté à ce stade.
+
+## Interface JavaFX — question 6
+
+L'interface est implémentée avec JavaFX 17.0.10, compatible avec Java 17.
+Le script fourni cible Linux x86_64, l'environnement de ce projet.
+
+```bash
+mvn test
+./run-javafx.sh
+```
+
+Le script active AspectJ et les modules JavaFX. Si le dépôt Maven est personnalisé,
+utiliser `MAVEN_REPO=/chemin/du/depot ./run-javafx.sh`. Une session graphique est
+nécessaire. L'application refuse de démarrer si le contrôle AOP n'est pas actif.
+
+### Utilisation
+
+1. Saisir la référence et le poids puis cliquer sur « Créer / nouvelle expédition ».
+2. Renseigner les codes, noms et types des sites, la distance et le tarif.
+   Cocher les options souhaitées puis ajouter le tronçon.
+3. Pour le tronçon suivant, le départ reprend l'arrivée précédente ; renseigner
+   sa nouvelle arrivée. Le modèle vérifie la continuité des codes.
+4. Sélectionner une ligne pour retirer un tronçon ou appliquer le tarif et les
+   options choisis. Appliquer remplace la composition tarifaire de cette ligne.
+5. Choisir VISITEUR puis « Expédier » pour constater le refus AOP sans mutation.
+   Choisir AGENT pour expédier et confirmer la livraison.
+
+Le tableau présente l'itinéraire ordonné ; le coût et l'état sont actualisés après
+les actions. La vue s'abonne aux notifications de l'expédition (Observer). La case
+« Recevoir les notifications Observer » permet de s'abonner et de se désabonner.
+La modification du parcours et des options dans la vue est désactivée après départ.
+Les boutons d'envoi et de livraison restent accessibles afin de démontrer les
+refus réels de State et de l'aspect, sans remplacer leurs contrôles par ceux de la vue.
+
+Le journal graphique montre par défaut les appels sensibles, leurs résultats et
+les notifications. « Tous les appels AOP » affiche aussi les prochains appels
+détaillés. La console reçoit toujours le journal complet. La vue ne journalise pas
+ses propres méthodes afin d'éviter les boucles de journalisation.
+
+### Périmètre et limites
+
+Une seule expédition active est conservée en mémoire. Créer une nouvelle expédition
+remplace celle affichée. Il n'y a ni persistance ni authentification : le rôle est
+simulé. Le tarif historique n'est pas proposé dans la vue car son implémentation
+réelle n'est pas fournie ; Adapter reste couvert par les tests.
+Facade et Command demeurent des propositions : la vue appelle directement le modèle.
+Les actions restent sur le thread JavaFX, où le contexte de rôle est établi ;
+aucun traitement asynchrone métier n'est ajouté.
+
+### Vérification graphique
+
+`JavaFxSmokeCheck` est un contrôle graphique explicite, distinct des tests JUnit.
+Il nécessite un affichage et exerce les champs et boutons de la fenêtre : poids
+invalide, création, coût, options, rupture de parcours, refus VISITEUR, transitions
+AGENT, verrouillage de l'éditeur et désabonnement des notifications.
+
+Pour lancer ce contrôle après compilation des tests :
+
+```bash
+./run-javafx.sh --check
+```
+
+La fenêtre de contrôle s'ouvre puis se ferme automatiquement.
+
+Vérifications réalisées : 32 tests JUnit réussis, compilation de l'interface réussie,
+contrôle graphique `./run-javafx.sh --check` réussi et rendu des fenêtres inspecté.
+Le contrôle graphique est distinct des 32 tests JUnit.
