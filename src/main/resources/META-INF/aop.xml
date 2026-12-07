@@ -1,0 +1,11 @@
+<aspectj>
+    <aspects>
+        <aspect name="ma.enset.expedition.aop.JournalisationAspect"/>
+        <aspect name="ma.enset.expedition.aop.SecuriteAspect"/>
+    </aspects>
+    <weaver>
+        <include within="ma.enset.expedition..*"/>
+        <exclude within="ma.enset.expedition.Main*"/>
+        <exclude within="ma.enset.expedition..*Test*"/>
+    </weaver>
+</aspectj>

@@ -1,7 +1,7 @@
 package ma.enset.expedition;
 
 public final class Preparation implements EtatExpedition {
-    @Override public String nom() { return "Préparation "; }
+    @Override public String nom() { return "Préparation"; }
 
     @Override public void verifierModificationItineraire() { }
 

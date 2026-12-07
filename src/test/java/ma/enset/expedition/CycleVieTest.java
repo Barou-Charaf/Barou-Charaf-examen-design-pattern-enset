@@ -6,6 +6,14 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CycleVieTest {
+    @org.junit.jupiter.api.BeforeEach void connecterAgent() {
+        ma.enset.expedition.aop.ContexteUtilisateur.definirRole(
+                ma.enset.expedition.aop.ContexteUtilisateur.Role.AGENT);
+    }
+    @org.junit.jupiter.api.AfterEach void deconnecter() {
+        ma.enset.expedition.aop.ContexteUtilisateur.effacer();
+    }
+
     private Expedition expedition() {
         var e = new Expedition(new Colis("C1", 2));
         e.definirItineraire(List.of(new Troncon(new Site("A", "A", TypeSite.DEPOT),

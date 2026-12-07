@@ -2,8 +2,8 @@
 
 Projet Java de Charaf Barou, GLSID, ENSET Mohammedia.
 Le système modélise des expéditions de colis, leurs itinéraires et leur tarification.
-Il illustre l'application des design patterns et prévoit l'intégration de la
-programmation orientée aspect (AOP) pour la journalisation et la sécurité.
+Il illustre les design patterns et la programmation orientée aspect (AOP)
+pour la journalisation et le contrôle des opérations sensibles.
 
 ## Prérequis et vérification
 
@@ -17,14 +17,16 @@ mvn test
 ```
 
 Les tests utilisent JUnit Jupiter. La dernière vérification avec
-`mvn -o -B test` a exécuté 26 tests sans échec, erreur ou test ignoré.
+`mvn -o -B test` a exécuté 32 tests sans échec, erreur ou test ignoré.
 Le mode hors ligne nécessite que les dépendances soient déjà disponibles.
 
 ## Organisation
 
 - `src/main/java/ma/enset/expedition/` : modèle métier et patterns implémentés.
 - `src/test/java/ma/enset/expedition/` : tests JUnit du modèle et des patterns.
-- `pom.xml` : configuration Maven, Java 17 et dépendances de test.
+- `pom.xml` : configuration Maven, Java 17, AspectJ et JUnit.
+- `src/main/resources/META-INF/aop.xml` : déclaration des aspects et du périmètre de tissage.
+- `run-demo.sh` : lancement de la démonstration avec l’agent AspectJ.
 
 ## Patterns implémentés
 
@@ -103,7 +105,7 @@ Les observateurs concrets affichent en console ; aucun message externe n'est env
 
 ```bash
 mvn compile
-java -cp target/classes ma.enset.expedition.Main
+./run-demo.sh patterns
 ```
 
 Le programme montre l'état initial, les refus d'envoi sans itinéraire et de
@@ -112,10 +114,56 @@ observateurs. La modification en transit et le second envoi sont refusés.
 Après désabonnement de l'information client, la livraison ne notifie que le
 tableau de bord. Une seconde livraison est refusée et l'état final reste Livrée.
 
-## AOP prévue, non encore implémentée
+## AOP : journalisation et sécurité
 
-AspectJ assurera la journalisation des méthodes du modèle et le contrôle du
-rôle AGENT pour l'envoi et la confirmation de livraison. Les refus d'accès
-devront être journalisés sans changement d'état. Le message de diagnostic
-d'un abonné défaillant est actuellement émis directement avec System.Logger ;
-il ne constitue pas l'aspect de journalisation demandé.
+`JournalisationAspect` intercepte l'exécution des méthodes du modèle, y compris
+les méthodes privées et les appels internes. Il affiche le nom de la méthode
+et SUCCÈS ou EXCEPTION, puis conserve le résultat ou propage l'exception.
+Le point d'entrée de démonstration, les tests et l'infrastructure AOP sont exclus.
+Les constructeurs ne sont pas des méthodes et ne font pas partie du pointcut.
+
+`SecuriteAspect` vérifie le rôle AGENT avant `Expedition.expedier()` et
+`Expedition.confirmerLivraison()`. Un rôle absent ou VISITEUR provoque une
+SecurityException avant toute transition ou notification. `@DeclarePrecedence`
+place la journalisation autour de la sécurité pour consigner aussi ces refus.
+
+`ContexteUtilisateur` utilise un ThreadLocal nettoyé après la démonstration et
+chaque test concerné. Il simule un rôle pour l'exercice : ce n'est pas un
+système d'authentification et il n'est pas propagé automatiquement aux autres threads.
+
+Le tissage s'effectue au chargement avec l'agent AspectJ 1.9.22.1. Maven Surefire
+active cet agent pour les tests. En exécution normale, utiliser le script fourni :
+une JVM lancée sans agent n'applique pas les aspects.
+
+```bash
+mvn test
+./run-demo.sh aop
+```
+
+Le scénario AOP montre les refus du VISITEUR, les transitions autorisées pour
+AGENT et une exception métier lors d'une seconde confirmation de livraison.
+Pour une sortie ciblée et lisible, après avoir vérifié la sortie complète :
+
+```bash
+./run-demo.sh aop | grep -E '^\[Démo\]|^\[Refus\]|^\[AOP\] Expedition\.(expedier|confirmerLivraison)'
+```
+
+Le script utilise par défaut le dépôt Maven de l'utilisateur. Si son emplacement
+est personnalisé, fournir `MAVEN_REPO=/chemin/du/depot ./run-demo.sh aop`.
+
+## Saisie interactive
+
+Après `mvn test`, lancer `./run-demo.sh` sans argument : Main demande la référence,
+le poids, les sites de départ et d'arrivée, la distance et le tarif. Cette démonstration
+utilise un seul tronçon, un dépôt de départ et un point relais d'arrivée ; le texte
+saisi pour chaque site sert de code et de nom. Les nombres acceptent point ou virgule.
+Une saisie invalide permet de recommencer ; la fin de saisie termine le programme.
+
+Le rôle initial est VISITEUR. Le menu permet de changer le rôle simulé, d'expédier
+et de confirmer la livraison. Les journaux AspectJ affichent le succès ou l'exception
+et le menu montre l'état après l'opération. Sans aspect de sécurité actif, ce mode
+s'arrête avant de proposer les opérations. Il ne s'agit pas d'une authentification.
+
+Exemple : C-001, 2, Casablanca, Rabat, 90, STANDARD. Choisir 2 pour observer
+le refus VISITEUR, puis 1 et AGENT, puis 2 pour expédier. Repasser en VISITEUR
+et choisir 3 pour observer un refus de livraison, puis AGENT et 3 pour réussir.
