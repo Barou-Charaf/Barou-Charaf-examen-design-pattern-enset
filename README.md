@@ -167,3 +167,52 @@ s'arrête avant de proposer les opérations. Il ne s'agit pas d'une authentifica
 Exemple : C-001, 2, Casablanca, Rabat, 90, STANDARD. Choisir 2 pour observer
 le refus VISITEUR, puis 1 et AGENT, puis 2 pour expédier. Repasser en VISITEUR
 et choisir 3 pour observer un refus de livraison, puis AGENT et 3 pour réussir.
+
+## Améliorations proposées — question 5
+
+Ces propositions ne sont pas encore implémentées. Elles complètent les cinq
+patterns existants sans modifier les règles métier ni remplacer les aspects.
+
+### Facade : simplifier l'accès depuis les interfaces
+
+Le point d'entrée construit actuellement le colis, les sites, les tronçons et
+les politiques, puis appelle directement Expedition. Une `FacadeExpedition`
+pourrait exposer `preparer(...)`, `estimer(...)`, `expedier(...)` et
+`confirmerLivraison(...)` pour partager cette orchestration entre console et JavaFX.
+La façade manipulerait les objets existants ; elle déléguerait les validations
+et les transitions au modèle, sans recopier les règles tarifaires ou d'état.
+
+Bénéfice : les contrôleurs graphiques dépendraient d'une API applicative réduite.
+Coût : une couche supplémentaire, utile surtout si plusieurs interfaces partagent
+ces opérations. La façade resterait facultative pour une interface très simple.
+Les appels sensibles aboutiraient toujours aux méthodes d'Expedition couvertes
+par SecuriteAspect, avec l'agent AspectJ actif.
+
+### Command : représenter les actions utilisateur
+
+Une interface `CommandeExpedition` avec `executer()` pourrait être implémentée
+par `ExpedierCommande` et `ConfirmerLivraisonCommande`. Chaque commande conserverait
+l'expédition cible et déléguerait l'action à sa méthode publique, éventuellement
+via la façade. Les boutons et menus deviendraient les déclencheurs des commandes.
+
+Bénéfice : réutiliser les mêmes actions entre plusieurs commandes d'interface
+et, si le besoin apparaît, conserver un historique des résultats d'exécution.
+Coût : des classes supplémentaires ; pour seulement deux boutons sans historique,
+les appels directs à la façade restent suffisants.
+
+La sécurité et l'état seraient contrôlés au moment de chaque exécution, jamais
+seulement à la création de la commande. Aucune commande ne modifierait l'état
+par un setter. Le pattern Command n'implique pas une annulation : une expédition
+déjà envoyée ou livrée ne serait pas remise en préparation. Aucun rejeu automatique
+ni exécution asynchrone n'est proposé ; le contexte de rôle actuel est lié au thread.
+
+### Ordre et critères de validation proposés
+
+Priorité à Facade si l'orchestration est partagée entre console et JavaFX.
+Command ne serait ajouté que pour des actions réutilisées ou un besoin d'historique.
+Ces évolutions n'exigent ni base de données ni nouveau tarif.
+
+En cas d'implémentation, vérifier les coûts inchangés, les refus VISITEUR sans
+mutation ni notification, les transitions AGENT et le refus d'exécuter deux fois
+une commande devenue incompatible avec l'état courant. Ces vérifications sont
+proposées ; aucun test de Facade ou Command n'a été exécuté à ce stade.
