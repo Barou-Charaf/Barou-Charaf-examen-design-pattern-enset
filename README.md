@@ -173,52 +173,55 @@ et choisir 3 pour observer un refus de livraison, puis AGENT et 3 pour réussir.
 
 ## Améliorations proposées — question 5
 
-Ces propositions ne sont pas encore implémentées. Elles complètent les cinq
-patterns existants sans modifier les règles métier ni remplacer les aspects.
+Deux améliorations sont proposées : **Builder** pour construire progressivement
+les expéditions et **Factory** pour centraliser la création des politiques tarifaires.
+Ces propositions ne sont pas encore implémentées.
 
-### Facade : simplifier l'accès depuis les interfaces
+### Builder : préparer une expédition progressivement
 
-Le point d'entrée construit actuellement le colis, les sites, les tronçons et
-les politiques, puis appelle directement Expedition. Une `FacadeExpedition`
-pourrait exposer `preparer(...)`, `estimer(...)`, `expedier(...)` et
-`confirmerLivraison(...)` pour partager cette orchestration entre console et JavaFX.
-La façade manipulerait les objets existants ; elle déléguerait les validations
-et les transitions au modèle, sans recopier les règles tarifaires ou d'état.
+Un `ExpeditionBuilder` pourrait proposer `avecColis(...)`, `ajouterTroncon(...)`
+et `build()`. Il accumulerait les données de préparation puis construirait une
+expédition avec un itinéraire complet, non vide et continu. La construction
+utiliserait les validations des objets métier et `definirItineraire(...)`, sans
+les supprimer ni les contourner. Chaque résultat commencerait en Préparation,
+sans expédition automatique ni reprise des abonnés d'une autre expédition.
 
-Bénéfice : les contrôleurs graphiques dépendraient d'une API applicative réduite.
-Coût : une couche supplémentaire, utile surtout si plusieurs interfaces partagent
-ces opérations. La façade resterait facultative pour une interface très simple.
-Les appels sensibles aboutiraient toujours aux méthodes d'Expedition couvertes
-par SecuriteAspect, avec l'agent AspectJ actif.
+Bénéfice : rendre explicite et lisible la préparation de parcours complexes
+comportant plusieurs tronçons. Cette construction complète serait une option :
+le modèle continuerait à autoriser une préparation initialement vide.
+Coût : un objet de construction supplémentaire, peu utile pour un seul tronçon.
+Il faut éviter de partager involontairement les tronçons mutables entre deux
+résultats : copier leur configuration ou rendre le builder à usage unique.
 
-### Command : représenter les actions utilisateur
+### Factory : centraliser la création des politiques tarifaires
 
-Une interface `CommandeExpedition` avec `executer()` pourrait être implémentée
-par `ExpedierCommande` et `ConfirmerLivraisonCommande`. Chaque commande conserverait
-l'expédition cible et déléguerait l'action à sa méthode publique, éventuellement
-via la façade. Les boutons et menus deviendraient les déclencheurs des commandes.
+Une `FabriquePolitiqueTarifaire` pourrait exposer
+`creer(typeTarif, suivi, manutention)` et retourner une `PolitiqueTarifaire`.
+Elle sélectionnerait TarifStandard ou TarifExpress, puis appliquerait les
+décorateurs demandés. La console et JavaFX utiliseraient cette même construction.
+Elle ne contiendrait aucune formule : les stratégies conserveraient les calculs
+et les décorateurs leurs suppléments. Un type inconnu serait refusé explicitement.
+Le tarif historique ne serait ajouté qu'avec un calculateur réel fourni.
 
-Bénéfice : réutiliser les mêmes actions entre plusieurs commandes d'interface
-et, si le besoin apparaît, conserver un historique des résultats d'exécution.
-Coût : des classes supplémentaires ; pour seulement deux boutons sans historique,
-les appels directs à la façade restent suffisants.
+Bénéfice : supprimer la duplication de sélection des tarifs et de composition
+des options entre les interfaces. Coût : maintenir la fabrique lors de l'ajout
+d'un nouveau type tarifaire. La fabrique ne remplace ni Strategy ni Decorator.
 
-La sécurité et l'état seraient contrôlés au moment de chaque exécution, jamais
-seulement à la création de la commande. Aucune commande ne modifierait l'état
-par un setter. Le pattern Command n'implique pas une annulation : une expédition
-déjà envoyée ou livrée ne serait pas remise en préparation. Aucun rejeu automatique
-ni exécution asynchrone n'est proposé ; le contexte de rôle actuel est lié au thread.
+Il s'agit précisément d'une **Simple Factory**, pas du pattern GoF Factory Method :
+aucune hiérarchie de créateurs redéfinissant une méthode de fabrication n'est
+nécessaire ici. Cette distinction évite d'ajouter artificiellement des sous-classes.
 
-### Ordre et critères de validation proposés
+### Compatibilité et validation proposées
 
-Priorité à Facade si l'orchestration est partagée entre console et JavaFX.
-Command ne serait ajouté que pour des actions réutilisées ou un besoin d'historique.
-Ces évolutions n'exigent ni base de données ni nouveau tarif.
+La fabrique fournirait les politiques des tronçons utilisés par le builder.
+Les transitions resteraient gérées par State, les notifications par Observer,
+et les opérations sensibles par les aspects existants.
 
-En cas d'implémentation, vérifier les coûts inchangés, les refus VISITEUR sans
-mutation ni notification, les transitions AGENT et le refus d'exécuter deux fois
-une commande devenue incompatible avec l'état courant. Ces vérifications sont
-proposées ; aucun test de Facade ou Command n'a été exécuté à ce stade.
+En cas d'implémentation, vérifier le refus d'un parcours vide ou discontinu par
+`build()`, l'état initial Préparation, l'absence de partage mutable accidentel,
+les tarifs standard/express, les options cumulées et le refus des types inconnus.
+Les tests de sécurité existants devraient rester valides. Ces nouveaux tests
+sont proposés ; aucun test de Builder ou Factory n'a été exécuté à ce stade.
 
 ## Interface JavaFX — question 6
 
@@ -264,7 +267,8 @@ Une seule expédition active est conservée en mémoire. Créer une nouvelle exp
 remplace celle affichée. Il n'y a ni persistance ni authentification : le rôle est
 simulé. Le tarif historique n'est pas proposé dans la vue car son implémentation
 réelle n'est pas fournie ; Adapter reste couvert par les tests.
-Facade et Command demeurent des propositions : la vue appelle directement le modèle.
+Builder et Simple Factory sont des améliorations proposées : la vue construit actuellement
+les objets et les politiques directement.
 Les actions restent sur le thread JavaFX, où le contexte de rôle est établi ;
 aucun traitement asynchrone métier n'est ajouté.
 
